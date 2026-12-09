@@ -7,6 +7,7 @@ idf_component_register(SRCS "main.cpp" "app_events.cpp" "app_event_loop.cpp" "Co
                     "GuestTagManager.cpp" "NtagCardIo.cpp"
                     "BackupManager.cpp" "RestoreManager.cpp" "DeviceCert.cpp"
                     "DiscoveryAdvertiser.cpp" "OTARollbackCompat.cpp"
+                    "PropRelayNotifier.cpp"
                     INCLUDE_DIRS "include"
                     PRIV_REQUIRES HomeSpan pn532_hal DigitalDoorKey esp_https_server mqtt libsodium
                     msgpack-c json loggable loggable_espidf esp_wifi dns_server esp_http_client

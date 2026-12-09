@@ -117,8 +117,17 @@
 
 // Actions
 #define NFC_NEOPIXEL_PIN 255 // GPIO Pin used for NeoPixel
+#define NEOPIXEL_COUNT 8 // Number of addressable LEDs in the NeoPixel chain
 // 0="RGB", 1="RBG", 2="BRG", 3="BGR", 4="GBR", 5="GRB"
 #define NEOPIXEL_TYPE 5 // NeoPixel Type
+// Standby (idle) animation, played while no event feedback is showing
+// 0="Off", 1="Breathing", 2="Center wave", 3="Chase", 4="Rainbow"
+#define NEOPIXEL_IDLE_EFFECT 0 // Idle animation selector
+#define NEOPIXEL_IDLE_R 0 // Idle animation base color - Red
+#define NEOPIXEL_IDLE_G 0 // Idle animation base color - Green
+#define NEOPIXEL_IDLE_B 255 // Idle animation base color - Blue
+#define NEOPIXEL_IDLE_PERIOD 4000 // Milliseconds for one full animation cycle
+#define NEOPIXEL_IDLE_BRIGHTNESS 128 // Idle animation peak brightness (0-255)
 #define NEOPIXEL_SUCCESS_R 0 // Color value for Red - Success HK Auth
 #define NEOPIXEL_SUCCESS_G 255 // Color value for Green - Success HK Auth
 #define NEOPIXEL_SUCCESS_B 0 // Color value for Blue - Success HK Auth
@@ -162,3 +171,29 @@
 #define WEB_AUTH_USERNAME "admin"
 #define WEB_AUTH_PASSWORD "password" // Shipped placeholder; the first-run setup screen replaces it
 #define NFC_ACTIVE_PRESET 255 // NFC preset index (255 for custom pins)
+
+// Demo relay node
+//
+// Optional external relay used for a presentation: a Wemos D1 mini running
+// d1_relay/d1_relay.ino hosts the access point and drives a relay. The
+// HomeKey device sends one HTTP GET here whenever the lock becomes unlocked.
+//
+// Build-time only: this is a demo aid, not a product feature. The D1 mini's softAP
+// gateway is 192.168.4.1, so that is the address to use after the HomeKey device has
+// been pointed at the D1 mini's SSID. Set PROP_RELAY_ENABLED to 0 to build it out.
+// PROP_RELAY_TOKEN must match RELAY_TOKEN in the sketch ("" accepts any caller).
+#define PROP_RELAY_ENABLED 1
+#define PROP_RELAY_URL "http://192.168.4.1/unlock"
+#define PROP_RELAY_TOKEN ""
+
+// Demo Wi-Fi override
+//
+// When PROP_RELAY_WIFI_SSID is non-empty, the HomeKey station joins this network on
+// every boot instead of whatever was configured in the Web UI. This is what makes the
+// demo work with no manual Wi-Fi setup: the D1 mini hosts exactly this AP. HomeSpan
+// writes the value to NVS, so it survives a reboot.
+//
+// Set PROP_RELAY_WIFI_SSID to "" to stop overriding and let the stored credentials
+// apply again (for example when the device goes back to normal use).
+#define PROP_RELAY_WIFI_SSID "HomeKey-Demo"
+#define PROP_RELAY_WIFI_PASSWORD "homekey123"

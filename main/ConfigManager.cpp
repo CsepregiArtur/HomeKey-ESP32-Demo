@@ -120,6 +120,7 @@ ConfigManager::ConfigManager() : m_isInitialized(false) {
     {
       "actions", {
         {"nfcNeopixelPin", &m_actionsConfig.nfcNeopixelPin},
+        {"nfcNeopixelCount", &m_actionsConfig.nfcNeopixelCount},
         {"neoPixelType", &m_actionsConfig.neoPixelType},
         {"neopixelSuccessColor", &m_actionsConfig.neopixelSuccessColor},
         {"neopixelFailureColor", &m_actionsConfig.neopixelFailureColor},
@@ -127,6 +128,10 @@ ConfigManager::ConfigManager() : m_isInitialized(false) {
         {"neopixelFailTime", &m_actionsConfig.neopixelFailTime},
         {"neopixelTagEventTime", &m_actionsConfig.neopixelTagEventTime},
         {"neopixelTagEventColor", &m_actionsConfig.neopixelTagEventColor},
+        {"neopixelIdleEffect", &m_actionsConfig.neopixelIdleEffect},
+        {"neopixelIdleColor", &m_actionsConfig.neopixelIdleColor},
+        {"neopixelIdlePeriod", &m_actionsConfig.neopixelIdlePeriod},
+        {"neopixelIdleBrightness", &m_actionsConfig.neopixelIdleBrightness},
         {"nfcSuccessPin", &m_actionsConfig.nfcSuccessPin},
         {"nfcSuccessTime", &m_actionsConfig.nfcSuccessTime},
         {"nfcSuccessHL", &m_actionsConfig.nfcSuccessHL},

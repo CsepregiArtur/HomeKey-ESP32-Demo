@@ -4,6 +4,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <map>
@@ -100,12 +103,34 @@ private:
     void initiator_task();
     static void IRAM_ATTR initiator_isr_handler(void* arg);
 
+    static void idleEffectTaskEntry(void* instance);
+    void idleEffectTask();
+
     static void handleTimer(void *instance);
+
+    /**
+     * @brief Number of LEDs to drive on the NeoPixel data line.
+     *
+     * A configured value of 0 would transmit no data at all, so it is treated as 1.
+     */
+    size_t pixelCount() const {
+        return m_miscConfig.nfcNeopixelCount ? static_cast<size_t>(m_miscConfig.nfcNeopixelCount) : 1;
+    }
+
+    /** Set every LED in the chain to the same colour (serialised against the idle task). */
+    void setAllPixels(uint8_t r, uint8_t g, uint8_t b);
+
+    /** Keep the standby animation away from the strip while event feedback is showing. */
+    void holdPixelBusy(uint16_t ms) {
+        m_pixelBusyUntilUs.store(esp_timer_get_time() + static_cast<int64_t>(ms) * 1000 + 150000);
+    }
     
     // --- Member Variables ---
     const espConfig::actions_config_t& m_miscConfig;
 
     Pixel* m_pixel = nullptr;
+    SemaphoreHandle_t m_pixelMutex = nullptr;
+    std::atomic<int64_t> m_pixelBusyUntilUs{0};
   
     esp_timer_handle_t m_gpioSuccessTimer;
     esp_timer_handle_t m_gpioFailTimer;

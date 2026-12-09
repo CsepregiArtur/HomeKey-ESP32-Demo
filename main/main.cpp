@@ -41,6 +41,7 @@
 #include "GuestTagManager.hpp"
 #include "BackupManager.hpp"
 #include "RestoreManager.hpp"
+#include "PropRelayNotifier.hpp"
 #include "eventStructs.hpp"
 #include "app_event_loop.hpp"
 #include <span>
@@ -68,6 +69,9 @@ std::unique_ptr<HealthManager> healthManager;
 std::unique_ptr<GuestTagManager> guestTagManager;
 std::unique_ptr<BackupManager> backupManager;
 std::unique_ptr<RestoreManager> restoreManager;
+
+// Notifies the external relay node used for demos (see defaults.h PROP_RELAY_*).
+static PropRelayNotifier propRelayNotifier;
 
 // Held-open subscriptions for the audit hooks and backup status relay.
 static AppEventLoop::SubscriptionHandle s_auditNfcSub;
@@ -737,6 +741,8 @@ void setup() {
   hardwareManager->begin();
   homekitLock->begin();
   lockManager->begin();
+  // Subscribes to lock state changes, so it must come after the manager exists.
+  propRelayNotifier.begin();
   // Records what to advertise. The service is not published here because HomeSpan's
   // status callback starts the web server and is what gives the API a port to advertise.
   discoveryAdvertiser.begin(configManager, *nodeIdentityManager, webServerManager);

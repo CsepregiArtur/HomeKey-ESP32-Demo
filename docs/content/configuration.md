@@ -106,7 +106,8 @@ Configures hardware feedback (Relays, LEDs, NeoPixels) triggered by HomeKey even
 
 ### 4.1. NFC Triggers
 
-*   **Neopixel:** GPIO pin, pixel type (WS2812B GRB, etc.), timeout settings, RGB colors for Auth Success, Auth Failure, and Generic Tag Scans.
+*   **Neopixel:** GPIO pin, LED count (for strips/modules with several addressable LEDs), pixel type (WS2812B GRB, etc.), timeout settings, RGB colors for Auth Success, Auth Failure, and Generic Tag Scans.
+*   **Neopixel standby animation:** Optional idle effect (Off, Breathing, Center Wave, Chase, Rainbow) with its own color, cycle duration and peak brightness. It plays only while no authentication feedback is being shown, and switching it in the UI takes effect immediately.
 *   **Simple GPIO:** Configurable GPIO pins, pulse timeouts, and electrical states (`HIGH`/`LOW`) for Auth Success, Auth Failure, Tag Event, and the Alternate Action initiator/feedback LED.
 
 ### 4.2. State Triggers

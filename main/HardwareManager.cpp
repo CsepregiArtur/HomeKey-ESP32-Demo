@@ -8,6 +8,8 @@
 #include "hal/gpio_types.h"
 #include "soc/gpio_num.h"
 #include "SharedLed.hpp"
+#include <cmath>
+#include <vector>
 
 const char* HardwareManager::TAG = "HardwareManager";
 
@@ -247,9 +249,10 @@ void HardwareManager::begin() {
             ESP_LOGW(TAG, "Invalid NeoPixel type index (%d), defaulting to GRB.", pixelTypeIndex);
             pixelTypeIndex = 5; // GRB
         }
+        m_pixelMutex = xSemaphoreCreateMutex();
         m_pixel = new Pixel(m_miscConfig.nfcNeopixelPin, pixelTypeMap[pixelTypeIndex]);
-        m_pixel->off(); // Ensure pixel is off at startup
-        ESP_LOGI(TAG, "NeoPixel initialized on pin %d with type %s.", m_miscConfig.nfcNeopixelPin, pixelTypeMap[pixelTypeIndex]);
+        setAllPixels(0, 0, 0); // Ensure every pixel is off at startup
+        ESP_LOGI(TAG, "NeoPixel initialized on pin %d with type %s (%u pixel(s)).", m_miscConfig.nfcNeopixelPin, pixelTypeMap[pixelTypeIndex], static_cast<unsigned>(pixelCount()));
     } else {
         ESP_LOGI(TAG, "NeoPixel disabled, no pin configured.");
     }
@@ -347,6 +350,9 @@ void HardwareManager::begin() {
 
     m_feedbackQueue = xQueueCreate(5, sizeof(FeedbackType));
     xTaskCreateUniversal(feedbackTaskEntry, "feedback_task", 3580, this, 3, &m_feedbackTaskHandle, 1);
+    if (m_pixel != nullptr) {
+        xTaskCreateUniversal(idleEffectTaskEntry, "pixel_idle_task", 4096, this, 2, nullptr, 1);
+    }
 
     m_lockControlQueue = xQueueCreate(5, sizeof(int));
     xTaskCreateUniversal(lockControlTaskEntry, "lock_control_task", 3072, this, 3, &m_lockControlTaskHandle, 1);
@@ -423,7 +429,7 @@ void HardwareManager::handleTimer(void* arg){
     case TimerSources::PIXEL_S:
     case TimerSources::PIXEL_F:
     case TimerSources::PIXEL_TAG_EVENT:
-      i->m_pixel->off();
+      i->setAllPixels(0, 0, 0);
       ESP_LOGD(TAG, "PIXEL");
       break;
     case TimerSources::ALT_GPIO:
@@ -596,7 +602,8 @@ void HardwareManager::feedbackTask() {
                     if(m_pixelSuccessTimer && esp_timer_is_active(m_pixelSuccessTimer)) esp_timer_stop(m_pixelSuccessTimer);
                     if (m_pixel != nullptr) {
                         auto color = m_miscConfig.neopixelSuccessColor;
-                        m_pixel->set(m_pixel->RGB(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]));
+                        setAllPixels(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]);
+                        holdPixelBusy(m_miscConfig.neopixelSuccessTime);
 
                         if (m_pixelSuccessTimer) esp_timer_start_once(m_pixelSuccessTimer, m_miscConfig.neopixelSuccessTime * 1000);
                     }
@@ -619,7 +626,8 @@ void HardwareManager::feedbackTask() {
                     if(m_pixelFailTimer && esp_timer_is_active(m_pixelFailTimer)) esp_timer_stop(m_pixelFailTimer);
                     if (m_pixel != nullptr) {
                         auto color = m_miscConfig.neopixelFailureColor;
-                        m_pixel->set(m_pixel->RGB(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]));
+                        setAllPixels(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]);
+                        holdPixelBusy(m_miscConfig.neopixelFailTime);
 
                         if (m_pixelFailTimer) esp_timer_start_once(m_pixelFailTimer, m_miscConfig.neopixelFailTime * 1000);
                     }
@@ -639,7 +647,8 @@ void HardwareManager::feedbackTask() {
                     if(m_pixelTagEventTimer && esp_timer_is_active(m_pixelTagEventTimer)) esp_timer_stop(m_pixelTagEventTimer);
                     if (m_pixel != nullptr) {
                         auto color = m_miscConfig.neopixelTagEventColor;
-                        m_pixel->set(m_pixel->RGB(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]));
+                        setAllPixels(color[espConfig::actions_config_t::colorMap::R], color[espConfig::actions_config_t::colorMap::G], color[espConfig::actions_config_t::colorMap::B]);
+                        holdPixelBusy(m_miscConfig.neopixelTagEventTime);
 
                         if (m_pixelTagEventTimer) esp_timer_start_once(m_pixelTagEventTimer, m_miscConfig.neopixelTagEventTime * 1000);
                     }
@@ -655,5 +664,113 @@ void HardwareManager::feedbackTask() {
                     break;
             }
         }
+    }
+}
+
+/**
+ * @brief Sets every LED in the NeoPixel chain to one colour.
+ *
+ * The RMT channel is shared with the standby animation, so writes go through
+ * m_pixelMutex; without it the two tasks would interleave frames on the wire.
+ */
+void HardwareManager::setAllPixels(uint8_t r, uint8_t g, uint8_t b) {
+    if (m_pixel == nullptr) return;
+    if (m_pixelMutex != nullptr) xSemaphoreTake(m_pixelMutex, portMAX_DELAY);
+    m_pixel->set(m_pixel->RGB(r, g, b), pixelCount());
+    if (m_pixelMutex != nullptr) xSemaphoreGive(m_pixelMutex);
+}
+
+/**
+ * @brief Task entry that dispatches to a HardwareManager instance's idle effect task.
+ *
+ * @param instance Pointer to the HardwareManager instance.
+ */
+void HardwareManager::idleEffectTaskEntry(void* instance) {
+    static_cast<HardwareManager*>(instance)->idleEffectTask();
+}
+
+/**
+ * @brief Plays the configured standby animation while no event feedback is showing.
+ *
+ * Runs at ~25 fps and renders one full frame per tick, so each LED can be animated
+ * independently. The effect is read from the live configuration on every frame,
+ * which means selecting or changing it in the Web UI takes effect immediately.
+ *
+ * Feedback (success/failure/tag event) keeps the strip for the duration of its
+ * timer plus a short margin via m_pixelBusyUntilUs, so the animation never fights
+ * an event colour. Effects: 1 breathing, 2 centre wave, 3 chase, 4 rainbow.
+ */
+void HardwareManager::idleEffectTask() {
+    constexpr float kPi = 3.14159265358979323846f;
+    constexpr TickType_t kFramePeriod = pdMS_TO_TICKS(40); // ~25 fps
+
+    std::vector<Pixel::Color> frame;
+    const int64_t startUs = esp_timer_get_time();
+    TickType_t lastWake = xTaskGetTickCount();
+    bool blanked = false;
+
+    while (true) {
+        const uint8_t effect = m_miscConfig.neopixelIdleEffect;
+        if (m_pixel == nullptr || effect == 0) {
+            if (!blanked) {
+                setAllPixels(0, 0, 0); // do not leave the last frame frozen on the strip
+                blanked = true;
+            }
+            vTaskDelay(pdMS_TO_TICKS(250));
+            lastWake = xTaskGetTickCount();
+            continue;
+        }
+        blanked = false;
+
+        const int64_t now = esp_timer_get_time();
+        if (now < m_pixelBusyUntilUs.load(std::memory_order_relaxed)) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+            lastWake = xTaskGetTickCount();
+            continue;
+        }
+
+        const size_t n = pixelCount();
+        if (frame.size() != n) frame.assign(n, Pixel::Color());
+
+        const uint16_t periodMs = m_miscConfig.neopixelIdlePeriod ? m_miscConfig.neopixelIdlePeriod : 4000;
+        const float phase = std::fmod(static_cast<float>(now - startUs) / (periodMs * 1000.0f), 1.0f);
+        const auto &color = m_miscConfig.neopixelIdleColor;
+        const float master = m_miscConfig.neopixelIdleBrightness / 255.0f;
+        const float cr = color.at(espConfig::actions_config_t::colorMap::R) * master;
+        const float cg = color.at(espConfig::actions_config_t::colorMap::G) * master;
+        const float cb = color.at(espConfig::actions_config_t::colorMap::B) * master;
+        const float center = (static_cast<float>(n) - 1.0f) / 2.0f;
+
+        for (size_t i = 0; i < n; ++i) {
+            float v = 0.0f;
+            switch (effect) {
+                case 1: // Breathing: the whole strip fades in and out together
+                    v = 0.5f - 0.5f * std::cos(2.0f * kPi * phase);
+                    break;
+                case 2: // Center wave: a ring travels outwards from the middle
+                    v = 0.5f + 0.5f * std::cos(2.0f * kPi * (phase - std::fabs(static_cast<float>(i) - center) * 0.35f));
+                    break;
+                case 3: { // Chase: one LED runs along the strip
+                    const float head = phase * static_cast<float>(n);
+                    const float d = std::fabs(static_cast<float>(i) - head);
+                    v = d < 1.0f ? 1.0f - d : 0.0f;
+                    break;
+                }
+                case 4: { // Rainbow: hue spread over the strip, cycling with time
+                    const float hue = std::fmod(phase * 360.0f + static_cast<float>(i) * 360.0f / static_cast<float>(n), 360.0f);
+                    frame[i] = Pixel::Color().HSV(hue, 100.0, master * 100.0);
+                    continue;
+                }
+                default:
+                    break;
+            }
+            frame[i].RGB(static_cast<uint8_t>(cr * v), static_cast<uint8_t>(cg * v), static_cast<uint8_t>(cb * v));
+        }
+
+        if (m_pixelMutex != nullptr) xSemaphoreTake(m_pixelMutex, portMAX_DELAY);
+        m_pixel->set(frame.data(), frame.size());
+        if (m_pixelMutex != nullptr) xSemaphoreGive(m_pixelMutex);
+
+        vTaskDelayUntil(&lastWake, kFramePeriod);
     }
 }

@@ -89,6 +89,24 @@ if [ ! -f "$IDF_DIR/export.sh" ]; then
   echo "error: $IDF_DIR/export.sh not found" >&2
   exit 1
 fi
+
+# export.sh names the IDF virtualenv after the first `python3` on PATH
+# (idf5.5_py3.X_env). PlatformIO ships its own 3.11 venv, so when that `python3`
+# wins the lookup export.sh demands an env that was never created and aborts with
+# "ESP-IDF Python virtual environment ... not found". Point IDF at an env that
+# already exists instead of reinstalling the whole toolset.
+if [ -z "${IDF_PYTHON_ENV_PATH:-}" ]; then
+  idf_ver=$(sed -n 's/^\([0-9]*\.[0-9]*\).*/\1/p' "$IDF_DIR/version.txt" 2>/dev/null | head -1)
+  for env_dir in "${IDF_TOOLS_PATH:-$HOME/.espressif}"/python_env/idf"$idf_ver"_py*_env; do
+    if [ -d "$env_dir" ]; then
+      IDF_PYTHON_ENV_PATH="$env_dir"
+      export IDF_PYTHON_ENV_PATH
+      echo "python env: $IDF_PYTHON_ENV_PATH"
+      break
+    fi
+  done
+fi
+
 # shellcheck disable=SC1091
 . "$IDF_DIR/export.sh" >/dev/null
 
@@ -164,6 +182,18 @@ port_holder() {
 
 # Configure/build if needed. Shared by build/flash so both self-heal identically.
 ensure_built() {
+  # A build/ directory carried over from another checkout has that path baked into
+  # CMakeCache.txt; cmake then aborts with "The current CMakeCache.txt directory
+  # ... is different than the directory ... where CMakeCache.txt was created".
+  cache="build/CMakeCache.txt"
+  if [ -f "$cache" ]; then
+    cached_src=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$cache" | head -1)
+    if [ -n "$cached_src" ] && [ "$cached_src" != "$PWD" ]; then
+      echo "build/ was configured for $cached_src - removing the stale build directory"
+      rm -rf build
+    fi
+  fi
+
   # A build interrupted part way (SIGINT during ninja) can leave sdkconfig back at
   # Kconfig's default of esp32 while build/ still targets esp32c3. Every subsequent
   # `idf.py build` then fails with:

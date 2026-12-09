@@ -399,7 +399,7 @@
 
 							<!-- HomeSpan -->
 							<div class="py-2 px-3 bg-base-100 rounded-lg">
-								<p class="text-sm font-medium mb-2">HomeSpan - <a class="text-xs text-base-content/60 underline mb-2" href="https://github.com/HomeSpan/HomeSpan/blob/master/docs/UserGuide.md#device-configuration-mode">User Guide</a></p>
+								<p class="text-sm font-medium mb-2">HomeSpan - <a class="text-xs text-base-content/60 underline mb-2" href="https://github.com/CsepregiArtur/HomeKey-ESP32/blob/main/docs/content/configuration.md#523-homespan-settings">User Guide</a></p>
 								<div class="grid grid-cols-2 gap-2">
 									<div class="form-control">
 										<!-- svelte-ignore a11y_label_has_associated_control -->

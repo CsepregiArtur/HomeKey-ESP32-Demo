@@ -208,6 +208,8 @@ export interface MiscConfig {
 export interface ActionsConfig {
   /** GPIO pin for NFC NeoPixel LED */
   nfcNeopixelPin: number;
+  /** Number of addressable LEDs in the NeoPixel chain */
+  nfcNeopixelCount: number;
   /** NeoPixel LED type configuration */
   neoPixelType: number;
   /** RGB color values for successful NFC operations */
@@ -222,6 +224,14 @@ export interface ActionsConfig {
   neopixelTagEventTime: number;
   /** RGB color values for tag event LED animation */
   neopixelTagEventColor: [number, number][];
+  /** Standby animation: 0=Off, 1=Breathing, 2=Center Wave, 3=Chase, 4=Rainbow */
+  neopixelIdleEffect: number;
+  /** Base RGB color for the standby animation */
+  neopixelIdleColor: [number, number][];
+  /** Duration in milliseconds of one standby animation cycle */
+  neopixelIdlePeriod: number;
+  /** Peak brightness (0-255) of the standby animation */
+  neopixelIdleBrightness: number;
   /** GPIO pin for NFC success indicator */
   nfcSuccessPin: number;
   /** Duration in milliseconds for NFC success signal */

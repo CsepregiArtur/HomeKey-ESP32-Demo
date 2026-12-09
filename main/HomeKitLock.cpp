@@ -152,6 +152,15 @@ void HomeKitLock::begin() {
 
     initializeETH();
 
+#if PROP_RELAY_ENABLED
+    // Demo build: join the D1 mini relay node's access point instead of the stored
+    // network. Called before begin(), which is when HomeSpan persists the credentials.
+    if (PROP_RELAY_WIFI_SSID[0] != '\0') {
+      homeSpan.setWifiCredentials(PROP_RELAY_WIFI_SSID, PROP_RELAY_WIFI_PASSWORD);
+      ESP_LOGW(TAG, "Demo Wi-Fi override: joining \"%s\"", PROP_RELAY_WIFI_SSID);
+    }
+#endif
+
     homeSpan.begin(Category::Locks, miscConfig.deviceName.c_str(), "HK-", "HomeKey-ESP32");
 
     new SpanAccessory();

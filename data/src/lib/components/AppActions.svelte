@@ -148,6 +148,20 @@
                     <div class="form-control">
                       <!-- svelte-ignore a11y_label_has_associated_control -->
                       <label class="label">
+                        <span class="label-text text-sm">Pixel Count</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="255"
+                        bind:value={actionsConfig.nfcNeopixelCount}
+                        placeholder="8"
+                        class="input input-bordered w-full"
+                      />
+                    </div>
+                    <div class="form-control">
+                      <!-- svelte-ignore a11y_label_has_associated_control -->
+                      <label class="label">
                         <span class="label-text text-sm">Pixel Type</span>
                       </label>
                       <select
@@ -163,6 +177,117 @@
                       </select>
                     </div>
                   </div>
+
+                  <fieldset class="fieldset border-base-300 rounded-box border p-4 mb-4">
+                    <legend class="fieldset-legend flex items-center gap-2">
+                      Standby Animation
+                      <div
+                        class="w-4 h-4 rounded border border-base-300"
+                        style="background-color: rgb({actionsConfig.neopixelIdleColor[0][1] ?? 0}, {actionsConfig.neopixelIdleColor[1][1] ?? 0}, {actionsConfig.neopixelIdleColor[2][1] ?? 0});"
+                      ></div>
+                    </legend>
+                    <p class="text-xs text-base-content/60 mb-4">
+                      Played while the lock is idle (no authentication feedback on screen).
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
+                      <div class="form-control">
+                        <!-- svelte-ignore a11y_label_has_associated_control -->
+                        <label class="label">
+                          <span class="label-text text-sm">Effect</span>
+                        </label>
+                        <select
+                          bind:value={actionsConfig.neopixelIdleEffect}
+                          class="select select-bordered w-full"
+                        >
+                          <option value={0}>Off</option>
+                          <option value={1}>Breathing</option>
+                          <option value={2}>Center Wave</option>
+                          <option value={3}>Chase</option>
+                          <option value={4}>Rainbow</option>
+                        </select>
+                      </div>
+                      <div class="form-control">
+                        <!-- svelte-ignore a11y_label_has_associated_control -->
+                        <label class="label">
+                          <span class="label-text text-sm">Cycle (ms)</span>
+                        </label>
+                        <input
+                          type="number"
+                          bind:value={actionsConfig.neopixelIdlePeriod}
+                          placeholder="4000"
+                          min="100"
+                          max="60000"
+                          class="input input-bordered w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div class="form-control">
+                        <!-- svelte-ignore a11y_label_has_associated_control -->
+                        <label class="label">
+                          <span class="label-text text-sm">Brightness (0-255)</span>
+                        </label>
+                        <input
+                          type="number"
+                          bind:value={actionsConfig.neopixelIdleBrightness}
+                          placeholder="128"
+                          min="0"
+                          max="255"
+                          class="input input-bordered w-full"
+                        />
+                      </div>
+                      <div class="form-control">
+                        <!-- svelte-ignore a11y_label_has_associated_control -->
+                        <label class="label">
+                          <span class="label-text text-sm">Color</span>
+                        </label>
+                        <div class="flex gap-2">
+                          <div class="form-control flex-1">
+                            <!-- svelte-ignore a11y_label_has_associated_control -->
+                            <label class="label">
+                              <span class="label-text text-sm flex items-center gap-1 text-xs">R <div class="w-2 h-2 rounded-sm" style="background-color: rgb({actionsConfig.neopixelIdleColor[0][1] ?? 0}, 0, 0);"></div></span>
+                            </label>
+                            <input
+                              type="number"
+                              bind:value={actionsConfig.neopixelIdleColor[0][1]}
+                              placeholder="0"
+                              min="0"
+                              max="255"
+                              class="input input-bordered w-full"
+                            />
+                          </div>
+                          <div class="form-control flex-1">
+                            <!-- svelte-ignore a11y_label_has_associated_control -->
+                            <label class="label">
+                              <span class="label-text text-sm flex items-center gap-1 text-xs">G <div class="w-2 h-2 rounded-sm" style="background-color: rgb(0, {actionsConfig.neopixelIdleColor[1][1] ?? 0}, 0);"></div></span>
+                            </label>
+                            <input
+                              type="number"
+                              bind:value={actionsConfig.neopixelIdleColor[1][1]}
+                              placeholder="0"
+                              min="0"
+                              max="255"
+                              class="input input-bordered w-full"
+                            />
+                          </div>
+                          <div class="form-control flex-1">
+                            <!-- svelte-ignore a11y_label_has_associated_control -->
+                            <label class="label">
+                              <span class="label-text text-sm flex items-center gap-1 text-xs">B <div class="w-2 h-2 rounded-sm" style="background-color: rgb(0, 0, {actionsConfig.neopixelIdleColor[2][1] ?? 0});"></div></span>
+                            </label>
+                            <input
+                              type="number"
+                              bind:value={actionsConfig.neopixelIdleColor[2][1]}
+                              placeholder="255"
+                              min="0"
+                              max="255"
+                              class="input input-bordered w-full"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </fieldset>
 
                   <div class="flex max-md:flex-col max-md:gap-8 gap-4">
                     <!-- Auth Success Group -->
