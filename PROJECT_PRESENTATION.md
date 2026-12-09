@@ -84,6 +84,29 @@ iPhone / Apple Watch ──NFC──► PN532 ──SPI──► ESP32
 - **Upstream (original):** [`rednblkx/HomeKey-ESP32`](https://github.com/rednblkx/HomeKey-ESP32),
   licență MIT. De aici vin **toată funcționalitatea HomeKey / NFC / HomeKit** de bază:
   protocolul, modelul de accesoriu HomeKit, logica lacătului, topicurile MQTT existente.
+
+  **Ce face upstream (funcționalități de bază):**
+
+  1. **Deblocare cu tap HomeKey** — iPhone / Apple Watch, cu *Express Mode* (fără a debloca
+     telefonul), *Power Reserve* (funcționează și cu bateria descărcată) și autentificare sub 300 ms.
+  2. **Cititoare NFC multiple** în spatele interfeței `INfcReader`: PN532 (SPI), PN7160 (SPI) și
+     ST25R3916 (I2C) — ultimele două în release dev.
+  3. **HomeKit nativ** (HomeSpan): accesoriu *LockMechanism* + *NFCAccess*, pairing cu cod,
+     stări de lacăt extinse (jammed, unlocking etc.).
+  4. **MQTT + Home Assistant Discovery**: publicare stare, evenimente, recepție comenzi și
+     detectare automată a dispozitivului.
+  5. **Web UI modern** (Svelte 5 + Tailwind, actualizări live prin WebSocket): configurare
+     fără recompilare și **actualizare firmware OTA** din browser.
+  6. **Mașină de stări a lacătului** (`LockManager`) + control GPIO pentru releu/încuietoare,
+     LED/NeoPixel și buton fizic (`HardwareManager`).
+  7. **Persistență în NVS** (`ConfigManager`, `ReaderDataManager`): configurare, chei și
+     credențiale HomeKey.
+  8. **Suport Ethernet** (W5500, DM9051, KSZ8851, LAN8720/8710, TLK110, RTL8201, DP83848,
+     KSZ8041, KSZ8081), pe lângă Wi-Fi.
+  9. **Arhitectură modulară, pe evenimente** (pub/sub) + logging detaliat cu sink WebSocket.
+  10. **Firmware gata compilat** (release `*.firmware.factory.bin`) și variante cu
+      *flash encryption* activat; totul MIT, fără hardware proprietar.
+
 - **Acest fork:** `CsepregiArtur/HomeKey-ESP32` (checkout local `HomeKey-ESP32-Demo`).
 - **Ce rămâne neatins față de upstream:**
   - protocolul HomeKey/NFC (`DigitalDoorKey`),
@@ -163,6 +186,34 @@ Cea mai mare diferență față de upstream — care tratează fiecare dispoziti
 - Activarea este un rollout **ireversibil** documentat (Path 1 → Path 2).
 - Jurnal de **audit** limitat (256 evenimente), snapshot de **health**, stare de **securitate**
   (fără scor numeric).
+
+**Unde stau secretele.** Datele HomeKey (identitatea cititorului + cheile publice ale
+dispozitivelor înrolate) stau în NVS, în blobul `READERDATA` (namespace `SAVED_DATA`);
+cheile de pairing HomeKit în namespace-ul `HAP`. Fără flash encryption ele sunt
+**lizibile pe serial** — un `esptool read_flash` le scoate în clar; cu Path 2 devin
+**ciphertext AES** cu cheia în eFuse BLK1, deci un dump de flash nu mai dezvăluie cheile.
+
+| Protecție | Setare | Efect |
+|---|---|---|
+| Flash encryption | `CONFIG_SECURE_FLASH_ENC_ENABLED` | Tot flash-ul (app, NVS, LittleFS) e AES-criptat cu o cheie per-dispozitiv în eFuse BLK1, necitibilă din software |
+| Encrypted NVS | `CONFIG_NVS_ENCRYPTION` + `CONFIG_SECURE_FLASH_ENC_USE_ENCRYPTED_NVS` | Cheile NVS stau în partiția dedicată `nvs_keys`; Wi-Fi, materialul HomeKey și toată configurația sunt ciphertext |
+| Secure Boot V1 | `CONFIG_SECURE_BOOT` + `CONFIG_SECURE_BOOT_V1_ENABLED` | Bootloader-ul și aplicația trebuie semnate cu cheia din eFuse BLK2; doar firmware semnat bootează (ECDSA‑P256 — V2/RSA nu există pe ESP32 clasic) |
+
+**Compromisuri, ca imaginea să fie completă:**
+
+- Activarea este **ireversibilă** și **distruge datele existente** la primul boot (flash-ul se
+  criptează *in place*): Wi-Fi, pairing-ul HomeKit și enrolment-ul HomeKey se pierd, urmează
+  re-provisionare completă. Layout-ul de partiții se schimbă (`nvs_keys`, tabelă la `0xD000`),
+  deci **OTA de pe un build vechi nu mai e posibil** — e obligatoriu un flash serial.
+- Criptarea + Secure Boot apără **confidențialitatea la repaus** și **integritatea
+  firmware-ului**; nu fac dispozitivul „tamper-proof". Accesul fizic rămâne un risc de
+  **denial of service** (distrugere, glitch, reboot-uri repetate), iar fault-injection nu este
+  revendicat ca blocat.
+- Restul suprafeței se închide separat: autentificare Web UI + HTTPS, MQTT cu TLS și
+  utilizator/ACL per dispozitiv, fără port-forwarding către internet.
+
+> Detalii și procedura pas cu pas: [docs/content/security.md](docs/content/security.md),
+> [docs/content/PATH2_SECURITY_ROLLOUT.md](docs/content/PATH2_SECURITY_ROLLOUT.md).
 
 ### 4.7 Eliminat față de upstream
 
@@ -271,8 +322,12 @@ EOF
 3. **Cum funcționează** — diagrama NFC → ESP32 → (HomeKit / MQTT / GPIO).
 4. **Fork vs. upstream** — ce vine de la original, ce aduce acest fork.
 5. **Adăugiri** — household, backup criptat/semnat, MQTT autentificat, guest tags, OTA, securitate.
-6. **Demo live** — două plăci, card → releu, fără cloud/router/broker.
-7. **Concluzie** — securitate + simplitate + extensibilitate, pe hardware ieftin.
+6. **Securitate** — flash encryption + NVS encryption + Secure Boot V1 sunt **implementate dar
+   oprite implicit**; activarea (Path 2) e **ireversibilă** (ars eFuse), cere **re-provisionare**
+   completă și flash serial. Azi secretele stau în NVS în clar; ele apără la repaus, nu fac
+   dispozitivul „tamper-proof".
+7. **Demo live** — două plăci, card → releu, fără cloud/router/broker.
+8. **Concluzie** — securitate + simplitate + extensibilitate, pe hardware ieftin.
 
 ---
 
