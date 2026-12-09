@@ -225,6 +225,24 @@ curl http://192.168.4.1/off        # forțează oprirea
 - Log-ul **HomeKey**: `[PropRelay] Relay triggered (source=2, HTTP 200)`.
 - Pagina manuală a D1 la `http://192.168.4.1/` — fallback dacă un card nu se comportă cum trebuie.
 
+# Terminal 1
+arduino-cli monitor -p /dev/cu.usbserial-1420 -c baudrate=115200 \
+  | tee -a ~/d1.log
+
+# Terminal 2
+./scripts/build_esp32c3.sh monitor /dev/cu.usbmodem1101 \
+  | tee -a ~/homekey.log
+
+# O singură comandă care deschide ambele
+
+osascript <<'EOF'
+tell application "Terminal"
+  do script "cd ~/HomeKey-ESP32-Demo && arduino-cli monitor -p /dev/cu.usbserial-1420 -c baudrate=115200"
+  do script "cd ~/HomeKey-ESP32-Demo && ./scripts/build_esp32c3.sh monitor /dev/cu.usbmodem1101"
+  activate
+end tell
+EOF
+
 > **Notă:** override-ul Wi-Fi de demo este o setare de **build-time pentru prezentare**, nu o
 > funcție de produs. Se revine la utilizarea normală setând `PROP_RELAY_ENABLED 0` și
 > `PROP_RELAY_WIFI_SSID ""`, apoi reflash-ând HomeKey-ul.
